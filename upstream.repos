@@ -3,8 +3,8 @@ repositories:
   kuka_robot_descriptions:
     type: git
     url: https://github.com/kuka-ros/kuka_robot_descriptions.git
-    version: master
+    version: 0d8f17e08a1713776c2da1e5777919c7052498f4
   kuka-external-control-sdk:
     type: git
     url: https://github.com/kroshu/kuka-external-control-sdk.git
-    version: master
+    version: e8d4ea9a3a3485e93ab0d27a9cccaebcb1d3f2ae

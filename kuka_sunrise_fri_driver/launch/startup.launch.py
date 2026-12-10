@@ -21,6 +21,7 @@ from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.substitutions import Command, FindExecutable, PathJoinSubstitution, LaunchConfiguration
 from launch_ros.actions import Node, LifecycleNode
 from launch_ros.substitutions import FindPackageShare
+from rclpy.parameter import parameter_dict_from_yaml_file
 
 
 def launch_setup(context, *args, **kwargs):
@@ -127,6 +128,16 @@ def launch_setup(context, *args, **kwargs):
     driver_config = (
         get_package_share_directory("kuka_sunrise_fri_driver") + "/config/driver_config.yaml"
     )
+    cycle_time_arg = LaunchConfiguration("cycle_time").perform(context)
+    cycle_time = (
+        int(cycle_time_arg)
+        if cycle_time_arg
+        else parameter_dict_from_yaml_file(driver_config, use_wildcard=True)[
+            "cycle_time"
+        ].value.integer_value
+    )
+    if not 1 <= cycle_time <= 10:
+        raise ValueError("FRI cycle_time must be an integer from 1 to 10 milliseconds")
     config_dir_path = controller_config_dir.perform(context)
 
     def config_file(filename):
@@ -136,18 +147,20 @@ def launch_setup(context, *args, **kwargs):
 
     control_node = Node(
         namespace=ns,
-        package="kuka_drivers_core",
-        executable="control_node",
+        package="controller_manager",
+        executable="ros2_control_node",
         parameters=[
-            robot_description,
             controller_config_file,
             {
+                "update_rate": 1000 // cycle_time,
                 "cpu_affinity": int(rt_core.perform(context)),
                 "thread_priority": int(rt_prio.perform(context)),
                 "lock_memory": lock_memory.perform(context) == "true",
                 "hardware_components_initial_state": {
                     "unconfigured": [tf_prefix + robot_model.perform(context)]
                 },
+                "hardware_synchronization.expect_blocking_read_write": True,
+                "hardware_synchronization.minimum_cycle_time": 0.001,
             },
         ],
         prefix=prefix_cmd,
@@ -162,6 +175,7 @@ def launch_setup(context, *args, **kwargs):
             {
                 "robot_models": [robot_model.perform(context)],
                 "controller_ip": controller_ip,
+                "cycle_time": cycle_time,
             },
         ],
         prefix=prefix_cmd,
@@ -240,6 +254,13 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("pitch", default_value="0"))
     launch_arguments.append(DeclareLaunchArgument("yaw", default_value="0"))
     launch_arguments.append(DeclareLaunchArgument("roundtrip_time", default_value="5000"))
+    launch_arguments.append(
+        DeclareLaunchArgument(
+            "cycle_time",
+            default_value="",
+            description="FRI send period in milliseconds (defaults to driver_config.yaml)",
+        )
+    )
     launch_arguments.append(
         DeclareLaunchArgument(
             "controller_config_dir",

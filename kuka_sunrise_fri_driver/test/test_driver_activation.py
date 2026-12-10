@@ -43,6 +43,7 @@ def generate_test_description():
                 ),
                 launch_arguments={
                     "mode": "mock",
+                    "cycle_time": "5",
                 }.items(),
             ),
             launch_ros.actions.Node(
@@ -63,6 +64,7 @@ def generate_test_description():
 
 class TestDriverActivation(unittest.TestCase):
     def test_read_stdout(self, proc_output):
+        proc_output.assertWaitFor("update rate is 200 Hz", timeout=5)
         # Check for successful initialization
         proc_output.assertWaitFor("Robot initialized", timeout=5)
         proc_output.assertWaitFor(

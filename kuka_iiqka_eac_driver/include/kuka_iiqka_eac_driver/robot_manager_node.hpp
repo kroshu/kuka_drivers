@@ -25,7 +25,6 @@
 #include "kuka_driver_interfaces/msg/hardware_event.hpp"
 #include "rclcpp/client.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/u_int32.hpp"
 
 #include "kuka_drivers_core/controller_handler.hpp"
@@ -74,8 +73,6 @@ private:
   bool control_mode_change_finished_ = false;
   rclcpp::Publisher<std_msgs::msg::UInt32>::SharedPtr control_mode_pub_;
 
-  rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr is_configured_pub_;
-  std_msgs::msg::Bool is_configured_msg_;
 
   rclcpp::Subscription<kuka_driver_interfaces::msg::HardwareEvent>::SharedPtr event_subscriber_;
 };

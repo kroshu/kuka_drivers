@@ -1,0 +1,39 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>kuka_eki_rsi_driver</name>
+  <version>2.0.0</version>
+  <description>Community-supported ROS 2 hardware interface for KUKA EKI and RSI</description>
+  <maintainer email="svastits1@gmail.com">Aron Svastits</maintainer>
+  <maintainer email="pepo.tamas@gmail.com">Tamas Pepo</maintainer>
+  <license>Apache-2.0</license>
+
+  <url type="bugtracker">https://github.com/kroshu/kuka_drivers/issues</url>
+  <url type="repository">https://github.com/kroshu/kuka_drivers</url>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>hardware_interface</depend>
+  <depend>kuka_external_control_sdk_iiqka2_eki_rsi</depend>
+  <depend>kuka_drivers_core</depend>
+  <depend>kuka_rsi_driver</depend>
+  <depend>pluginlib</depend>
+
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>controller_manager</exec_depend>
+  <exec_depend>kuka_resources</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>xacro</exec_depend>
+
+  <test_depend>kuka_agilus_support</test_depend>
+  <test_depend>kuka_iontec_support</test_depend>
+  <test_depend>kuka_mock_hardware_interface</test_depend>
+  <test_depend>launch_testing_ament_cmake</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>
