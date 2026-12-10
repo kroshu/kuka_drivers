@@ -139,10 +139,9 @@ def launch_setup(context, *args, **kwargs):
 
     control_node = Node(
         namespace=ns,
-        package="kuka_drivers_core",
-        executable="control_node",
+        package="controller_manager",
+        executable="ros2_control_node",
         parameters=[
-            robot_description,
             controller_config_file,
             {
                 "cpu_affinity": int(rt_core.perform(context)),
@@ -151,6 +150,8 @@ def launch_setup(context, *args, **kwargs):
                 "hardware_components_initial_state": {
                     "unconfigured": [tf_prefix + robot_model.perform(context)]
                 },
+                "hardware_synchronization.expect_blocking_read_write": True,
+                "hardware_synchronization.minimum_cycle_time": 0.001,
             },
         ],
         prefix=prefix_cmd,

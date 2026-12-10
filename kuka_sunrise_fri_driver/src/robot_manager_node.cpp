@@ -47,11 +47,6 @@ RobotManagerNode::RobotManagerNode() : kuka_drivers_core::ROS2BaseLCNode("robot_
   change_controller_state_client_ =
     this->create_client<SwitchController>("controller_manager/switch_controller", qos, cbg_);
 
-  auto is_configured_qos = rclcpp::QoS(rclcpp::KeepLast(1));
-  is_configured_qos.best_effort();
-  is_configured_pub_ =
-    this->create_publisher<std_msgs::msg::Bool>("robot_manager/is_configured", is_configured_qos);
-
   fri_config_pub_ = this->create_publisher<kuka_driver_interfaces::msg::FriConfiguration>(
     "fri_configuration_controller/set_fri_config", rclcpp::SystemDefaultsQoS());
 
@@ -69,8 +64,8 @@ RobotManagerNode::RobotManagerNode() : kuka_drivers_core::ROS2BaseLCNode("robot_
     { this->EventSubscriptionCallback(msg); },
     sub_options);
 
-  set_param_client_ = this->create_client<rcl_interfaces::srv::SetParameters>(
-    "controller_manager/set_parameters", rclcpp::SystemDefaultsQoS(), cbg_);
+  get_param_client_ = this->create_client<rcl_interfaces::srv::GetParameters>(
+    "controller_manager/get_parameters", rclcpp::SystemDefaultsQoS(), cbg_);
 
   registerStaticParameter<std::vector<std::string>>(
     "robot_models", std::vector<std::string>{"lbr_iiwa14_r820"},
@@ -82,8 +77,8 @@ RobotManagerNode::RobotManagerNode() : kuka_drivers_core::ROS2BaseLCNode("robot_
     "controller_ip", "", kuka_drivers_core::ParameterSetAccessRights{false, false},
     [this](const std::string & controller_ip) { return this->ValidateIPAdress(controller_ip); });
 
-  registerParameter<int>(
-    "cycle_time", 10, kuka_drivers_core::ParameterSetAccessRights{true, false},
+  registerStaticParameter<int>(
+    "cycle_time", 10, kuka_drivers_core::ParameterSetAccessRights{false, false},
     [this](const int & send_period) { return this->ValidatePeriod(send_period); });
 
   registerParameter<int>(
@@ -129,12 +124,13 @@ RobotManagerNode::on_configure(const rclcpp_lifecycle::State &)
   // Publish control mode parameter to notify control_mode_handler of initial control mode
   control_mode_pub_->publish(control_mode_msg_);
 
-  // Publish FRI configuration to notify fri_configuration_controller of initial values
-  if (SendPeriodChangeRequest() == false)
+  if (!ValidatePeriod(send_period_ms_) || !ControllerUpdateRateMatches())
   {
     RCLCPP_ERROR(get_logger(), "Failed to set FRI configuration");
     return FAILURE;
   }
+  setFriConfiguration(send_period_ms_, receive_multiplier_);
+
   // Configure hardware interfaces
   for (size_t idx = 0; idx < robot_models_.size(); ++idx)
   {
@@ -163,9 +159,6 @@ RobotManagerNode::on_configure(const rclcpp_lifecycle::State &)
     return FAILURE;
   }
   setImpedanceConfiguration(joint_imp_pub_, joint_stiffness_, joint_damping_);
-  is_configured_pub_->on_activate();
-  is_configured_msg_.data = true;
-  is_configured_pub_->publish(is_configured_msg_);
 
   return SUCCESS;
 }
@@ -198,13 +191,6 @@ RobotManagerNode::on_cleanup(const rclcpp_lifecycle::State &)
       RCLCPP_ERROR(get_logger(), "Could not clean up hardware interface '%s'", robot_model.c_str());
       all_cleaned = false;
     }
-  }
-
-  if (is_configured_pub_->is_activated())
-  {
-    is_configured_msg_.data = false;
-    is_configured_pub_->publish(is_configured_msg_);
-    is_configured_pub_->on_deactivate();
   }
 
   if (!controller_stop_successful)
@@ -250,11 +236,7 @@ RobotManagerNode::on_activate(const rclcpp_lifecycle::State &)
     return FAILURE;
   }
 
-  if (SendPeriodChangeRequest() == false)
-  {
-    RCLCPP_ERROR(get_logger(), "Failed to set FRI configuration");
-    return FAILURE;
-  }
+  setFriConfiguration(send_period_ms_, receive_multiplier_);
   return SUCCESS;
 }
 
@@ -393,43 +375,31 @@ bool RobotManagerNode::ValidatePeriod(int send_period)
   return true;
 }
 
-bool RobotManagerNode::SendPeriodChangeRequest()
+bool RobotManagerNode::ControllerUpdateRateMatches()
 {
-  if (!ValidatePeriod(send_period_ms_))
+  const auto expected_rate = 1000 / send_period_ms_;
+  auto request = std::make_shared<rcl_interfaces::srv::GetParameters::Request>();
+  request->names = {"update_rate"};
+  const auto response =
+    kuka_drivers_core::sendRequest<rcl_interfaces::srv::GetParameters::Response>(
+      get_param_client_, request, 5000, 5000);
+  if (
+    !response || response->values.size() != 1 ||
+    response->values.front().type != rcl_interfaces::msg::ParameterType::PARAMETER_INTEGER)
   {
+    RCLCPP_ERROR(get_logger(), "Could not read the controller manager's integer update_rate");
     return false;
   }
-
-  setFriConfiguration(send_period_ms_, receive_multiplier_);
-
-  int desired_rate_ = 1000 / send_period_ms_;  // Convert ms to Hz
-  auto request = std::make_shared<rcl_interfaces::srv::SetParameters::Request>();
-  rcl_interfaces::msg::Parameter param;
-  rclcpp::Parameter p("update_rate", desired_rate_);
-  request->parameters.push_back(p.to_parameter_msg());
-  RCLCPP_INFO(this->get_logger(), "Publishing update_rate (%d Hz)", desired_rate_);
-
-  auto response = kuka_drivers_core::sendRequest<rcl_interfaces::srv::SetParameters::Response>(
-    set_param_client_, request,
-    5000,  // service timeout
-    5000   // response timeout
-  );
-
-  if (!response || response->results.empty() || !response->results[0].successful)
+  if (response->values.front().integer_value != expected_rate)
   {
-    const char * reason = (response && !response->results.empty())
-                            ? response->results[0].reason.c_str()
-                            : "no response";
-
-    RCLCPP_ERROR(this->get_logger(), "Failed to set update_rate parameter: %s", reason);
+    RCLCPP_ERROR(
+      get_logger(),
+      "FRI cycle_time of %d ms requires update_rate of %d Hz. Restart the launch "
+      "with the matching cycle_time.",
+      send_period_ms_, expected_rate);
     return false;
   }
-  else
-  {
-    RCLCPP_INFO(
-      this->get_logger(), "Successfully set update_rate parameter to %d Hz", desired_rate_);
-    return true;
-  }
+  return true;
 }
 
 bool RobotManagerNode::onReceiveMultiplierChangeRequest(const int & receive_multiplier)

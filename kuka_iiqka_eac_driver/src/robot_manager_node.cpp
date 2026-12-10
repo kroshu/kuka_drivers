@@ -40,12 +40,6 @@ RobotManagerNode::RobotManagerNode() : kuka_drivers_core::ROS2BaseLCNode("robot_
   change_controller_state_client_ =
     this->create_client<SwitchController>("controller_manager/switch_controller", qos, cbg_);
 
-  auto is_configured_qos = rclcpp::QoS(rclcpp::KeepLast(1));
-  is_configured_qos.best_effort();
-
-  is_configured_pub_ =
-    this->create_publisher<std_msgs::msg::Bool>("robot_manager/is_configured", is_configured_qos);
-
   control_mode_pub_ = this->create_publisher<std_msgs::msg::UInt32>(
     "control_mode_handler/control_mode", rclcpp::SystemDefaultsQoS());
 
@@ -121,12 +115,6 @@ RobotManagerNode::on_configure(const rclcpp_lifecycle::State &)
     }
   }
 
-  // Publish message about HWIF configuration
-  // TODO(Svastits): this can be removed in the future, if all drivers do simple blocking waits in
-  // read with msg_received_ flag
-  is_configured_msg_.data = true;
-  is_configured_pub_->publish(is_configured_msg_);
-
   // Activate control mode handler and event broadcaster
   if (!kuka_drivers_core::changeControllerState(
         change_controller_state_client_,
@@ -166,8 +154,6 @@ RobotManagerNode::on_cleanup(const rclcpp_lifecycle::State &)
     }
   }
 
-  is_configured_msg_.data = false;
-  is_configured_pub_->publish(is_configured_msg_);
   return all_cleaned ? SUCCESS : FAILURE;
 }
 
