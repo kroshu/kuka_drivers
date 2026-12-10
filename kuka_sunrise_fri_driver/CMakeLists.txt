@@ -22,6 +22,7 @@ find_package(kuka_drivers_core REQUIRED)
 find_package(hardware_interface REQUIRED)
 find_package(pluginlib REQUIRED)
 find_package(controller_manager_msgs)
+find_package(rcl_interfaces REQUIRED)
 find_package(std_msgs)
 find_package(std_srvs)
 find_package(nanopb REQUIRED)
@@ -87,7 +88,7 @@ target_link_libraries(${PROJECT_NAME} fri_client_sdk fri_connection)
 
 add_executable(robot_manager_node
   src/robot_manager_node.cpp)
-ament_target_dependencies(robot_manager_node kuka_driver_interfaces kuka_drivers_core std_msgs std_srvs
+ament_target_dependencies(robot_manager_node kuka_driver_interfaces kuka_drivers_core rcl_interfaces std_msgs std_srvs
   controller_manager_msgs)
 
 

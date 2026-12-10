@@ -24,9 +24,9 @@
 #include "controller_manager_msgs/srv/set_hardware_component_state.hpp"
 #include "controller_manager_msgs/srv/switch_controller.hpp"
 #include "kuka_driver_interfaces/msg/hardware_event.hpp"
+#include "rcl_interfaces/srv/get_parameters.hpp"
 #include "rclcpp/client.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "std_msgs/msg/bool.hpp"
 #include "std_msgs/msg/float64_multi_array.hpp"
 #include "std_msgs/msg/u_int32.hpp"
 #include "std_srvs/srv/set_bool.hpp"
@@ -65,14 +65,12 @@ private:
     change_controller_state_client_;
   rclcpp::CallbackGroup::SharedPtr cbg_;
   rclcpp::CallbackGroup::SharedPtr event_cbg_;
-  std::shared_ptr<rclcpp_lifecycle::LifecyclePublisher<std_msgs::msg::Bool>> is_configured_pub_;
-  std_msgs::msg::Bool is_configured_msg_;
   rclcpp::Publisher<kuka_driver_interfaces::msg::FriConfiguration>::SharedPtr fri_config_pub_;
   rclcpp::Publisher<std_msgs::msg::UInt32>::SharedPtr control_mode_pub_;
   rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr joint_imp_pub_;
   rclcpp::Subscription<kuka_driver_interfaces::msg::HardwareEvent>::SharedPtr event_subscriber_;
   std_msgs::msg::UInt32 control_mode_msg_;
-  rclcpp::Client<rcl_interfaces::srv::SetParameters>::SharedPtr set_param_client_;
+  rclcpp::Client<rcl_interfaces::srv::GetParameters>::SharedPtr get_param_client_;
 
   int receive_multiplier_ = 0;
   int send_period_ms_ = 0;
@@ -85,7 +83,7 @@ private:
   std::string GetControllerName() const;
   bool onControlModeChangeRequest(int control_mode);
   bool onRobotModelsChangeRequest(const std::vector<std::string> & robot_models);
-  bool SendPeriodChangeRequest();
+  bool ControllerUpdateRateMatches();
   bool ValidatePeriod(int send_period);
   bool setReceiveMultiplier(int receive_multiplier);
   bool onReceiveMultiplierChangeRequest(const int & receive_multiplier);
