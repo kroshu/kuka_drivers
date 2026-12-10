@@ -30,10 +30,7 @@ class KukaEkiRsiHardwareInterface : public kuka_rsi_driver::KukaRSIHardwareInter
 public:
   RCLCPP_SHARED_PTR_DEFINITIONS(KukaEkiRsiHardwareInterface)
 
-  KukaEkiRsiHardwareInterface()
-  : KukaRSIHardwareInterfaceBase("KukaEkiRsiHardwareInterface")
-  {
-  }
+  KukaEkiRsiHardwareInterface() : KukaRSIHardwareInterfaceBase("KukaEkiRsiHardwareInterface") {}
 
   CallbackReturn on_init(
     const hardware_interface::HardwareComponentInterfaceParams & params) override;

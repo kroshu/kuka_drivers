@@ -23,8 +23,8 @@
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
 #include "pluginlib/class_list_macros.hpp"
 
-#include "kuka_eki_rsi_driver/hardware_interface_eki_rsi.hpp"
 #include "kuka_drivers_core/hardware_interface_types.hpp"
+#include "kuka_eki_rsi_driver/hardware_interface_eki_rsi.hpp"
 #include "kuka_rsi_driver/rsi_event_observers.hpp"
 
 #include "kuka/external-control-sdk/kss/eki/initialization_data.h"

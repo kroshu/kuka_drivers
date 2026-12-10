@@ -19,18 +19,14 @@
   <depend>kuka_rsi_driver</depend>
   <depend>pluginlib</depend>
 
-  <exec_depend>ament_index_python</exec_depend>
-  <exec_depend>controller_manager</exec_depend>
-  <exec_depend>kuka_resources</exec_depend>
   <exec_depend>launch</exec_depend>
-  <exec_depend>launch_ros</exec_depend>
-  <exec_depend>robot_state_publisher</exec_depend>
   <exec_depend>rviz2</exec_depend>
-  <exec_depend>xacro</exec_depend>
 
+  <test_depend>ament_index_python</test_depend>
   <test_depend>kuka_agilus_support</test_depend>
   <test_depend>kuka_iontec_support</test_depend>
   <test_depend>kuka_mock_hardware_interface</test_depend>
+  <test_depend>launch_ros</test_depend>
   <test_depend>launch_testing_ament_cmake</test_depend>
 
   <export>
