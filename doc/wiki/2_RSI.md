@@ -4,9 +4,9 @@ This guide provides instructions for setting up and using the RSI-based ROS 2 dr
 
 The driver supports three configurations on both KSS and iiQKA.OS2:
 
-- `rsi_only`: Uses only the RSI channel.
-- `eki_rsi`: Uses EKI for non-real-time startup/status handling and RSI for cyclic control.
-- `mxa_rsi`: Uses mxAutomation for non-real-time startup/status handling and RSI for cyclic control.
+- `rsi_only` (`kuka_rsi_driver`): Uses only the RSI channel.
+- `eki_rsi` (`kuka_eki_rsi_driver`): Uses EKI for non-real-time startup/status handling and RSI for cyclic control. This configuration is community-supported.
+- `mxa_rsi` (`kuka_rsi_driver`): Uses mxAutomation for non-real-time startup/status handling and RSI for cyclic control.
 
 The integration of EKI and mxA not only helps the initiation of external control but also unlocks additional capabilities via ROS 2 controllers.
 
@@ -44,19 +44,12 @@ To set up the controller with WorkVisual/iiQWorks.Sim, a Windows machine is also
 
 ### KSS setup
 
-Use the SDK setup guide for all KSS controller-side steps (network, file deployment, wrappers):
-
-- [External Control Setup for KSS](https://github.com/kroshu/kuka-external-control-sdk/blob/master/kuka_external_control_sdk/doc/kss_setup.md)
-
-Setups for all three versions (`rsi_only`, `eki_rsi`, `mxa_rsi`) are available in this file.
+Use the [External Control Setup for KSS](https://github.com/kroshu/kuka-external-control-sdk/blob/master/kuka_external_control_sdk_kss/doc/kss_setup.md) for controller-side networking, file deployment, and wrappers.
 
 ### iiQKA.OS2 setup (RSI 6.x)
 
-Use the SDK setup guide for all iiQKA.OS2 controller-side steps (network, file deployment, wrappers):
-
-- [External Control Setup for iiQKA.OS2](https://github.com/kroshu/kuka-external-control-sdk/blob/master/kuka_external_control_sdk/doc/iiqka_os2_setup.md)
-
-Setups for all three versions (`rsi_only`, `eki_rsi`, `mxa_rsi`) are available in this file.
+- For `eki_rsi`, use the [community EKI setup guide](https://github.com/kroshu/kuka-external-control-sdk/blob/master/kuka_external_control_sdk_iiqka2_eki_rsi/doc/iiqka_os2_eki_setup.md).
+- For `rsi_only` and `mxa_rsi`, use the [External Control Setup for iiQKA.OS2](https://github.com/kuka-ros/kuka_external_control_sdk/blob/master/kuka_external_control_sdk_common/doc/iiqka_os2_setup.md).
 
 ## Driver configuration
 
@@ -273,6 +266,14 @@ Upload the generated file to the controller as described in [Update and upload c
     ros2 launch kuka_rsi_driver startup.launch.py
     ```
 
+    For community-supported EKI + RSI, build `kuka_eki_rsi_driver` and run:
+
+    ```bash
+    ros2 launch kuka_eki_rsi_driver startup.launch.py
+    ```
+
+    The EKI launch selects `eki_rsi` and works with existing EKI robot descriptions. Use `startup_with_rviz.launch.py` from the same package to start RViz as well.
+
     - This starts the 3 core components of every driver (described in the [Non-real-time interface](Home.md#non-real-time-interface) section of the project overview) and the following controllers:
       - `joint_state_broadcaster` (no configuration file, all state interfaces are published)
       - `joint_trajectory_controller` ([configuration file](https://github.com/kroshu/kuka_drivers/tree/humble/kuka_rsi_driver/config/joint_trajectory_controller_config.yaml))
@@ -302,7 +303,7 @@ Both launch files support the following arguments:
 
 - `client_port`: port of the client machine (default: 59152)
 - `controller_ip`: The IP address of the KUKA Line Interface (KLI) - not used for `rsi_only` setup
-- `mxa_client_port`: port of the client machine where mxAutomation packets are received (default: 1337)
+- `mxa_client_port`: mxAutomation receive port (default: 1337), available in the official driver launch.
 - `robot_model` and `robot_family`: defines which robot to use. The available options for the valid model and family combinations can be found in the [readme](https://github.com/kuka-ros/kuka_robot_descriptions/tree/humble?tab=readme-ov-file#what-is-verified) of the `kuka_robot_descriptions` repository.
 - `mode`: if set to 'mock', the `KukaMockHardwareInterface` will be used instead of the `KukaRSIHardwareInterface`. This enables trying out the driver without actual hardware.
 - `gpio_config`: path to a GPIO xacro file defining a `gpio_config` macro (for example, `$(find kuka_rsi_driver)/config/gpio_config.xacro`). Empty by default, which disables GPIO interfaces and the GPIO controller.
@@ -326,7 +327,7 @@ Both launch files support the following arguments:
 - `kl_ros2_control_joints_macro`: name of the `ros2_control` joints macro within `kl_ros2_control_macro_file` (default: `kuka_kl_ros2_control_joints`). Override together with `kl_ros2_control_macro_file` for third-party rail packages.
 - `kl_srdf_macro_file`: path to the SRDF xacro macro file for the KL unit (default: `kl_macro.xacro`). Override for third-party rail packages that provide their own SRDF macro.
 - `kl_srdf_adjacent_links_macro`: name of the adjacent links macro within `kl_srdf_macro_file`, used to suppress collision checking between the rail and robot links (default: `kl_srdf_adjacent_links`). Override together with `kl_srdf_macro_file` for third-party rail packages.
-- `driver_version`: configures which driver to use. Possible values are `rsi_only`, `eki_rsi` and `mxa_rsi` (defaults to `rsi_only`)
+- `driver_version`: selects `rsi_only` (default) or `mxa_rsi` in `kuka_rsi_driver`. The `kuka_eki_rsi_driver` launch selects `eki_rsi`.
 - `verify_robot_model`: If set to `true` and `driver_version` is set to `eki_rsi` or `mxa_rsi`, the driver will verify that the robot model specified in the launch arguments matches the configuration reported by the controller. If set to `false`, the reported configuration won't be checked (defaults to `true`).
 - `rsi_xml_config_file`: Absolute path to an RSI XML config YAML file. When set, configures the XML element and attribute names used in RSI messages to match the provided file. Leave empty to use the SDK defaults (defaults to empty string). See [RSI XML message configuration](#rsi-xml-message-configuration) for details.
 - `rt_core`: CPU core index for taskset pinning of the realtime control thread. (default: -1 = do not pin)
