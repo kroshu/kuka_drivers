@@ -18,12 +18,10 @@
   <depend>kuka_drivers_core</depend>
   <depend>hardware_interface</depend>
   <depend>controller_manager_msgs</depend>
-  <depend>rcl_interfaces</depend>
 
   <depend>libnanopb-dev</depend>
 
   <exec_depend>controller_manager</exec_depend>
-  <exec_depend>rclpy</exec_depend>
   <exec_depend>joint_trajectory_controller</exec_depend>
   <exec_depend>joint_state_broadcaster</exec_depend>
   <exec_depend>fri_configuration_controller</exec_depend>

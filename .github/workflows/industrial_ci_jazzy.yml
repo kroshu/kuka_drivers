@@ -30,7 +30,7 @@ jobs:
       TARGET_CMAKE_ARGS: -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
       ADDITIONAL_DEBS: ca-certificates curl jq unzip
       TEST_COVERAGE: true
-      UPSTREAM_WORKSPACE: 'github:kuka-ros/kuka_robot_descriptions#0d8f17e08a1713776c2da1e5777919c7052498f4 github:kroshu/kuka-external-control-sdk#e8d4ea9a3a3485e93ab0d27a9cccaebcb1d3f2ae'
+      UPSTREAM_WORKSPACE: 'github:kuka-ros/kuka_robot_descriptions#master github:kroshu/kuka-external-control-sdk#master'
       ROS_DISTRO: jazzy
       CCACHE_DIR: /github/home/.ccache # Directory for ccache (and how we enable ccache in industrial_ci)
       EVENT_NAME: ${{ github.event_name }}
