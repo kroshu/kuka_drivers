@@ -1,8 +1,13 @@
 # ROS2 KUKA Drivers
 
-This repository combines community-supported code for legacy KUKA operating systems with officially supported, open-source driver packages from the [`kuka-ros/kuka_drivers`](https://github.com/kuka-ros/kuka_drivers) repository, included as the `upstream/kuka_drivers` Git submodule. The submodule provides the shared driver core, interfaces, RSI packages, and controllers; this repository contains drivers and controllers for legacy systems, including iiQKA EAC and Sunrise FRI.
+This repository combines community-supported drivers with officially supported, open-source packages from [`kuka-ros/kuka_drivers`](https://github.com/kuka-ros/kuka_drivers), included as the `upstream/kuka_drivers` Git submodule. The submodule provides the shared driver core, interfaces, controllers, and RSI-only and mxAutomation + RSI drivers. This repository provides the EKI + RSI, iiQKA EAC, and Sunrise FRI drivers.
 
-KSS and iiQKA.OS2 use the same RSI-based ROS 2 driver from the upstream repository, only the controller-side setup differs between the two systems.
+For EKI + RSI on KSS or iiQKA.OS2, install or build `kuka_eki_rsi_driver` (included in the `kroshu_drivers` metapackage) and launch it with `ros2 launch kuka_eki_rsi_driver startup.launch.py`. Existing robot descriptions that use the EKI hardware plugin do not need to change.
+
+Use a KUKA driver build that exports the shared RSI hardware target and no longer
+registers its own EKI plugin. The EKI launches live in this repository and use
+the installed KUKA robot manager and controller configs. Do not overlay this
+package on an older KUKA build that still registers the same EKI plugin ID.
 
 ROS2 Distro | Branch | Github CI | SonarCloud
 ------------ | -------------- | -------------- | --------------
@@ -15,13 +20,13 @@ The drivers require a system with ROS installed. It is recommended to use Ubuntu
 
 Additionally, there exists a ROS Humble version of the drivers, and its corresponding configuration can be found under the `humble` branch.
 
-It is also recommended to use a client machine with a real-time kernel, as all three drivers require cyclic, real-time communication. Due to the real-time requirement, Windows systems are not recommended and covered in the documentation.
+Use a client machine with a real-time kernel, as the drivers require cyclic, real-time communication. Windows is not recommended or covered by this documentation.
 
 ## Installation
 
 ### Installation as binary package
 
-The driver is also available as a binary package. Installing the `kuka_drivers` metapackage will only install the packages strictly necessary for using the drivers. To install all available robot models, the `kuka_robot_descriptions` package should be also installed.
+The official drivers are available as binary packages in the `kuka_drivers` metapackage. To install all available robot models, install `kuka_robot_descriptions` as well.
 
 ```bash
 sudo apt install ros-jazzy-kuka-drivers
@@ -36,6 +41,7 @@ sudo apt install ros-jazzy-kuka-agilus-support
 
 > [!NOTE]
 > As the ROS2 packages are not immediately available via apt after the release, it is possible that the installed version lacks some features already available on the development branch.
+> If `kuka_eki_rsi_driver` is not available for your distribution, build it from source.
 
 ### Installation from source
 
