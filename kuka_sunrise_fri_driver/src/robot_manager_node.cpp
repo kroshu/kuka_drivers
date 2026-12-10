@@ -380,9 +380,11 @@ bool RobotManagerNode::ControllerUpdateRateMatches()
   const auto expected_rate = 1000 / send_period_ms_;
   auto request = std::make_shared<rcl_interfaces::srv::GetParameters::Request>();
   request->names = {"update_rate"};
-  const auto response = kuka_drivers_core::sendRequest<rcl_interfaces::srv::GetParameters::Response>(
-    get_param_client_, request, 5000, 5000);
-  if (!response || response->values.size() != 1 ||
+  const auto response =
+    kuka_drivers_core::sendRequest<rcl_interfaces::srv::GetParameters::Response>(
+      get_param_client_, request, 5000, 5000);
+  if (
+    !response || response->values.size() != 1 ||
     response->values.front().type != rcl_interfaces::msg::ParameterType::PARAMETER_INTEGER)
   {
     RCLCPP_ERROR(get_logger(), "Could not read the controller manager's integer update_rate");
@@ -391,8 +393,9 @@ bool RobotManagerNode::ControllerUpdateRateMatches()
   if (response->values.front().integer_value != expected_rate)
   {
     RCLCPP_ERROR(
-      get_logger(), "FRI cycle_time of %d ms requires update_rate of %d Hz. Restart the launch "
-                    "with the matching cycle_time.",
+      get_logger(),
+      "FRI cycle_time of %d ms requires update_rate of %d Hz. Restart the launch "
+      "with the matching cycle_time.",
       send_period_ms_, expected_rate);
     return false;
   }
