@@ -210,6 +210,7 @@ return_type KukaEACHardwareInterface::read(const rclcpp::Time &, const rclcpp::D
       std::lock_guard<std::mutex> lk(event_mutex_);
       server_state_ = static_cast<double>(last_event_);
     }
+    // TODO(Svastits): remove this for lyrical, where controller_manager log spamming is fixed
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
     return return_type::OK;
   }

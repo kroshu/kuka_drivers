@@ -217,6 +217,7 @@ hardware_interface::return_type KukaEkiRsiHardwareInterface::read(
   const auto result = KukaRSIHardwareInterfaceBase::read(time, duration);
   if (!runtime_state_.is_active)
   {
+    // TODO(Svastits): remove this for lyrical, where controller_manager log spamming is fixed
     std::this_thread::sleep_for(std::chrono::milliseconds(1));
   }
   return result;
