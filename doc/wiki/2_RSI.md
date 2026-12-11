@@ -61,6 +61,9 @@ The following configuration files are available in the `config` directory of the
 - `ros2_controller_config.yaml`: contains the controller types for every controller name. Should be only modified if a different controller is to be used.
 - configuration files for specific controllers, for further information, see the documentation of the given controller
 
+The optional `read_timeout_ms` launch/xacro argument overrides the cyclic RSI receive
+timeout, including when using an external axis. Leave it empty to retain the upstream
+driver's cycle-based default. 
 
 ### Runtime parameters
 
@@ -302,6 +305,7 @@ On successful activation the brakes of the robot will be released and external c
 The launch files share the following arguments:
 
 - `client_port`: port of the client machine (default: 59152)
+- `read_timeout_ms`: Optional positive integer overriding the cyclic RSI receive timeout in milliseconds. Empty by default, using three RSI cycles (12 ms for a 4 ms cycle or 36 ms for a 12 ms cycle). For OfficeLite, `read_timeout_ms:=1000` restores the previous one-second receive tolerance.
 - `controller_ip`: The IP address of the KUKA Line Interface (KLI) - not used for `rsi_only` setup
 - `mxa_client_port`: mxAutomation receive port (default: 1337). Available only in the official driver launch.
 - `robot_model` and `robot_family`: defines which robot to use. The available options for the valid model and family combinations can be found in the [readme](https://github.com/kuka-ros/kuka_robot_descriptions?tab=readme-ov-file#what-data-is-verified) of the `kuka_robot_descriptions` repository.

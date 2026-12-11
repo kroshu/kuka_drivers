@@ -42,6 +42,7 @@ def generate_test_description():
                     "robot_family": "agilus",
                     "robot_model": ROBOT_MODEL,
                     "controller_ip": CONTROLLER_IP,
+                    "read_timeout_ms": "1000",
                     "lock_memory": "false",
                 }.items(),
             ),
