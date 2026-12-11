@@ -61,6 +61,9 @@ The following configuration files are available in the `config` directory of the
 - `ros2_controller_config.yaml`: contains the controller types for every controller name. Should be only modified if a different controller is to be used.
 - configuration files for specific controllers, for further information, see the documentation of the given controller
 
+The optional `read_timeout_ms` launch/xacro argument overrides the cyclic RSI receive
+timeout, including when using an external axis. Leave it empty to retain the upstream
+driver's cycle-based default.
 
 ### Runtime parameters
 
@@ -293,6 +296,7 @@ Upload the generated file to the controller as described in [Update and upload c
   - `rsi_only`: start the RSI program manually on the controller and execute `RSI_MOVECORR()`.
     - in T1, a warning (*!!! Attention - Sensor correction goes active !!!*) should be visible after reaching `RSI_MOVECORR()`, which should be confirmed to start this step
   - `eki_rsi` or `mxa_rsi`: RSI program is automatically selected and started
+    - Before starting an `eki_rsi` session, activation resets the RSI control signal and discards pending and queued UDP requests from the previous session. If preparation fails, activation fails without starting the RSI program.
 
 
 On successful activation the brakes of the robot will be released and external control is started. To test moving the robot, the `rqt_joint_trajectory_controller` is not recommended, use the launch file in the `moveit_example` package instead (found in examples repo, usage is described in the [Additional packages](https://github.com/kroshu/kuka_drivers/wiki#moveit-integration) section of the project overview).
@@ -302,6 +306,7 @@ On successful activation the brakes of the robot will be released and external c
 The launch files share the following arguments:
 
 - `client_port`: port of the client machine (default: 59152)
+- `read_timeout_ms`: Optional positive integer overriding the cyclic RSI receive timeout in milliseconds. Empty by default, using three RSI cycles (12 ms for a 4 ms cycle or 36 ms for a 12 ms cycle). For OfficeLite, `read_timeout_ms:=1000` restores the previous one-second receive tolerance.
 - `controller_ip`: The IP address of the KUKA Line Interface (KLI) - not used for `rsi_only` setup
 - `mxa_client_port`: mxAutomation receive port (default: 1337). Available only in the official driver launch.
 - `robot_model` and `robot_family`: defines which robot to use. The available options for the valid model and family combinations can be found in the [readme](https://github.com/kuka-ros/kuka_robot_descriptions?tab=readme-ov-file#what-data-is-verified) of the `kuka_robot_descriptions` repository.

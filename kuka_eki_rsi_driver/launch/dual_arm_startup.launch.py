@@ -55,6 +55,7 @@ def launch_setup(context):
     robot1_roundtrip_time = LaunchConfiguration("robot1_roundtrip_time")
     robot1_verify_robot_model = LaunchConfiguration("robot1_verify_robot_model")
     robot1_rsi_xml_config_file = LaunchConfiguration("robot1_rsi_xml_config_file")
+    robot1_read_timeout_ms = LaunchConfiguration("robot1_read_timeout_ms")
     robot1_gpio_config = LaunchConfiguration("robot1_gpio_config")
     robot1_async_thread_priority = LaunchConfiguration("robot1_async_thread_priority")
     robot1_async_affinity = LaunchConfiguration("robot1_async_affinity")
@@ -75,6 +76,7 @@ def launch_setup(context):
     robot2_roundtrip_time = LaunchConfiguration("robot2_roundtrip_time")
     robot2_verify_robot_model = LaunchConfiguration("robot2_verify_robot_model")
     robot2_rsi_xml_config_file = LaunchConfiguration("robot2_rsi_xml_config_file")
+    robot2_read_timeout_ms = LaunchConfiguration("robot2_read_timeout_ms")
     robot2_gpio_config = LaunchConfiguration("robot2_gpio_config")
     robot2_async_thread_priority = LaunchConfiguration("robot2_async_thread_priority")
     robot2_async_affinity = LaunchConfiguration("robot2_async_affinity")
@@ -166,6 +168,9 @@ def launch_setup(context):
             "robot1_rsi_xml_config_file:=",
             robot1_rsi_xml_config_file,
             " ",
+            "robot1_read_timeout_ms:=",
+            robot1_read_timeout_ms,
+            " ",
             "robot1_async_thread_priority:=",
             robot1_async_thread_priority,
             " ",
@@ -219,6 +224,9 @@ def launch_setup(context):
             " ",
             "robot2_rsi_xml_config_file:=",
             robot2_rsi_xml_config_file,
+            " ",
+            "robot2_read_timeout_ms:=",
+            robot2_read_timeout_ms,
             " ",
             "robot2_async_thread_priority:=",
             robot2_async_thread_priority,
@@ -366,6 +374,13 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("robot1_family", default_value="agilus"))
     launch_arguments.append(DeclareLaunchArgument("robot1_prefix", default_value="robot1_"))
     launch_arguments.append(DeclareLaunchArgument("robot1_client_ip", default_value="0.0.0.0"))
+    launch_arguments.append(
+        DeclareLaunchArgument(
+            "robot1_read_timeout_ms",
+            default_value="",
+            description="RSI receive timeout in milliseconds; empty uses the driver default",
+        )
+    )
     launch_arguments.append(DeclareLaunchArgument("robot1_client_port", default_value="59152"))
     launch_arguments.append(DeclareLaunchArgument("robot1_controller_ip", default_value="0.0.0.0"))
     launch_arguments.append(DeclareLaunchArgument("robot1_x", default_value="0"))
@@ -392,6 +407,13 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("robot2_family", default_value="agilus"))
     launch_arguments.append(DeclareLaunchArgument("robot2_prefix", default_value="robot2_"))
     launch_arguments.append(DeclareLaunchArgument("robot2_client_ip", default_value="0.0.0.0"))
+    launch_arguments.append(
+        DeclareLaunchArgument(
+            "robot2_read_timeout_ms",
+            default_value="",
+            description="RSI receive timeout in milliseconds; empty uses the driver default",
+        )
+    )
     launch_arguments.append(DeclareLaunchArgument("robot2_client_port", default_value="59153"))
     launch_arguments.append(DeclareLaunchArgument("robot2_controller_ip", default_value="0.0.0.0"))
     launch_arguments.append(DeclareLaunchArgument("robot2_x", default_value="0"))

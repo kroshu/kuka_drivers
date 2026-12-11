@@ -182,6 +182,7 @@ CallbackReturn KukaEACHardwareInterface::on_activate(const rclcpp_lifecycle::Sta
 
   cycle_count_ = 0;
   interpolation_count_initialized_ = false;
+  control_active_ = true;
   return CallbackReturn::SUCCESS;
 }
 
@@ -194,6 +195,7 @@ CallbackReturn KukaEACHardwareInterface::on_deactivate(const rclcpp_lifecycle::S
   // StopControlling sometimes calls a blocking read, which could conflict with the read() method,
   // but resource manager handles locking (resources_lock_), so is not necessary here
   robot_ptr_->StopControlling();
+  control_active_ = false;
   interpolation_count_initialized_ = false;
 
   return CallbackReturn::SUCCESS;
@@ -201,6 +203,18 @@ CallbackReturn KukaEACHardwareInterface::on_deactivate(const rclcpp_lifecycle::S
 
 return_type KukaEACHardwareInterface::read(const rclcpp::Time &, const rclcpp::Duration &)
 {
+  if (!control_active_)
+  {
+    msg_received_ = false;
+    {
+      std::lock_guard<std::mutex> lk(event_mutex_);
+      server_state_ = static_cast<double>(last_event_);
+    }
+    // TODO(Svastits): remove this for lyrical, where controller_manager log spamming is fixed
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    return return_type::OK;
+  }
+
   // Bigger timeout blocks controller configuration
   kuka::external::control::Status receive_state =
     robot_ptr_->ReceiveMotionState(std::chrono::milliseconds(10));

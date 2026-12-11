@@ -49,6 +49,8 @@ public:
 
   hardware_interface::return_type read(const rclcpp::Time &, const rclcpp::Duration &) override;
 
+  hardware_interface::return_type write(const rclcpp::Time &, const rclcpp::Duration &) override;
+
   void eki_init(const kuka::external::control::kss::InitializationData &);
 
 private:
@@ -60,6 +62,7 @@ private:
   std::mutex init_mtx_;
   std::condition_variable init_cv_;
 
+  bool rsi_stop_requested_ = false;
   bool verify_robot_model_;
 };
 }  // namespace kuka_eki_rsi_driver

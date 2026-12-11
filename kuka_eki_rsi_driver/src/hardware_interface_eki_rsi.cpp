@@ -17,7 +17,9 @@
 #include <chrono>
 #include <regex>
 #include <sstream>
+#include <stdexcept>
 #include <string>
+#include <thread>
 #include <tuple>
 
 #include "hardware_interface/types/hardware_interface_type_values.hpp"
@@ -104,6 +106,7 @@ KukaEkiRsiHardwareInterface::export_unlisted_state_interface_descriptions()
 
 CallbackReturn KukaEkiRsiHardwareInterface::on_configure(const rclcpp_lifecycle::State &)
 {
+  rsi_stop_requested_ = false;
   {
     std::lock_guard<std::mutex> lk{init_mtx_};
     init_report_ = {};
@@ -177,7 +180,27 @@ CallbackReturn KukaEkiRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
 
 CallbackReturn KukaEkiRsiHardwareInterface::on_activate(const rclcpp_lifecycle::State & state)
 {
-  return KukaRSIHardwareInterfaceBase::extended_activation(state);
+  rsi_stop_requested_ = false;
+  const auto status =
+    robot_ptr_->PrepareRsiSession(std::chrono::steady_clock::now() + INIT_WAIT_DURATION);
+  if (status.return_code != kuka::external::control::ReturnCode::OK)
+  {
+    RCLCPP_ERROR(logger_, "Preparing RSI session failed: %s", status.message);
+    return CallbackReturn::FAILURE;
+  }
+
+  try
+  {
+    return KukaRSIHardwareInterfaceBase::extended_activation(state);
+  }
+  catch (const std::runtime_error & error)
+  {
+    runtime_state_.msg_received = false;
+    rsi_stop_requested_ = true;
+    set_server_event(kuka_drivers_core::HardwareEvent::ERROR);
+    RCLCPP_ERROR(logger_, "Sending initial RSI control signal failed: %s", error.what());
+    return CallbackReturn::FAILURE;
+  }
 }
 
 CallbackReturn KukaEkiRsiHardwareInterface::on_deactivate(const rclcpp_lifecycle::State & state)
@@ -191,7 +214,35 @@ hardware_interface::return_type KukaEkiRsiHardwareInterface::read(
   control_state_.status_manager.UpdateStateInterfaces(
     *this, unlisted_state_interfaces_, interface_prefix_);
 
-  return KukaRSIHardwareInterfaceBase::read(time, duration);
+  const auto result = KukaRSIHardwareInterfaceBase::read(time, duration);
+  if (!runtime_state_.is_active)
+  {
+    // TODO(Svastits): remove this for lyrical, where controller_manager log spamming is fixed
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
+  return result;
+}
+
+hardware_interface::return_type KukaEkiRsiHardwareInterface::write(
+  const rclcpp::Time & time, const rclcpp::Duration & duration)
+{
+  if (rsi_stop_requested_)
+  {
+    return hardware_interface::return_type::DEACTIVATE;
+  }
+
+  try
+  {
+    return KukaRSIHardwareInterfaceBase::write(time, duration);
+  }
+  catch (const std::runtime_error & error)
+  {
+    runtime_state_.msg_received = false;
+    rsi_stop_requested_ = true;
+    set_server_event(kuka_drivers_core::HardwareEvent::ERROR);
+    RCLCPP_ERROR(logger_, "Sending RSI control signal failed: %s", error.what());
+    return hardware_interface::return_type::DEACTIVATE;
+  }
 }
 
 std::tuple<std::size_t, std::size_t, std::string> GetPayloadReachAndType(
@@ -264,6 +315,11 @@ void KukaEkiRsiHardwareInterface::eki_init(const InitializationData & init_data)
 
 void KukaEkiRsiHardwareInterface::Read(const int64_t request_timeout)
 {
+  if (rsi_stop_requested_)
+  {
+    return;
+  }
+
   if (control_state_.status_manager.IsEmergencyStopActive())
   {
     RCLCPP_ERROR(logger_, "Emergency stop detected!");
@@ -276,6 +332,11 @@ void KukaEkiRsiHardwareInterface::Read(const int64_t request_timeout)
   }
 
   KukaRSIHardwareInterfaceBase::Read(request_timeout);
+  if (!runtime_state_.msg_received)
+  {
+    rsi_stop_requested_ = true;
+    set_server_event(kuka_drivers_core::HardwareEvent::ERROR);
+  }
 }
 
 void KukaEkiRsiHardwareInterface::CreateRobotInstance(

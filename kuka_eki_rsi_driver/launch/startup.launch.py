@@ -62,6 +62,7 @@ def launch_setup(context):
     roundtrip_time = LaunchConfiguration("roundtrip_time")
     verify_robot_model = LaunchConfiguration("verify_robot_model")
     rsi_xml_config_file = LaunchConfiguration("rsi_xml_config_file")
+    read_timeout_ms = LaunchConfiguration("read_timeout_ms")
     ns = LaunchConfiguration("namespace")
     controller_config_dir = LaunchConfiguration("controller_config_dir")
     non_rt_cores = LaunchConfiguration("non_rt_cores")
@@ -250,6 +251,9 @@ def launch_setup(context):
         " ",
         "rsi_xml_config_file:=",
         rsi_xml_config_file,
+        " ",
+        "read_timeout_ms:=",
+        read_timeout_ms,
     ]
 
     if use_external_axis_value:
@@ -445,6 +449,13 @@ def generate_launch_description():
     launch_arguments.append(DeclareLaunchArgument("gpio_config", default_value=""))
     launch_arguments.append(DeclareLaunchArgument("namespace", default_value=""))
     launch_arguments.append(DeclareLaunchArgument("client_ip", default_value="0.0.0.0"))
+    launch_arguments.append(
+        DeclareLaunchArgument(
+            "read_timeout_ms",
+            default_value="",
+            description="RSI receive timeout in milliseconds; empty uses the driver default",
+        )
+    )
     launch_arguments.append(DeclareLaunchArgument("client_port", default_value="59152"))
     launch_arguments.append(DeclareLaunchArgument("controller_ip", default_value="0.0.0.0"))
     launch_arguments.append(DeclareLaunchArgument("x", default_value="0"))
