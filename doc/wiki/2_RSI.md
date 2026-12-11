@@ -63,7 +63,7 @@ The following configuration files are available in the `config` directory of the
 
 The optional `read_timeout_ms` launch/xacro argument overrides the cyclic RSI receive
 timeout, including when using an external axis. Leave it empty to retain the upstream
-driver's cycle-based default. 
+driver's cycle-based default.
 
 ### Runtime parameters
 
