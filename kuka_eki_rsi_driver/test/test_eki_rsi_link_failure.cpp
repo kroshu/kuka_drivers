@@ -12,6 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <netinet/in.h>
+#include <sys/socket.h>
+
 #include <chrono>
 #include <functional>
 #include <memory>
@@ -20,7 +23,8 @@
 
 #include "gtest/gtest.h"
 #include "hardware_interface/hardware_component.hpp"
-#include "kuka/external-control-sdk/kss/rsi/robot_interface.h"
+#include "kuka/external-control-sdk/kss/eki/robot_interface.h"
+#include "kuka/external-control-sdk/utils/os-core-udp-communication/socket.h"
 #include "kuka_eki_rsi_driver/hardware_interface_eki_rsi.hpp"
 #include "lifecycle_msgs/msg/state.hpp"
 
@@ -30,15 +34,37 @@ namespace kss = kuka::external::control::kss;
 using kuka::external::control::ReturnCode;
 using kuka::external::control::Status;
 
+int GetEphemeralUdpPort()
+{
+  os::core::udp::communication::Socket socket;
+  if (
+    socket.Map() < 0 ||
+    socket.Bind(os::core::udp::communication::SocketAddress("127.0.0.1", 0)) < 0)
+  {
+    return 0;
+  }
+  sockaddr_in address{};
+  socklen_t address_length = sizeof(address);
+  if (
+    getsockname(socket.GetSocketFd(), reinterpret_cast<sockaddr *>(&address), &address_length) < 0)
+  {
+    return 0;
+  }
+  return ntohs(address.sin_port);
+}
+
 struct LinkState
 {
   ReturnCode receive_result = ReturnCode::OK;
   ReturnCode send_result = ReturnCode::OK;
   int receives = 0;
   int sends = 0;
+  int starts = 0;
+  bool pending_request_at_start = true;
+  bool initial_positions_set_at_start = true;
 };
 
-class FakeRobot : public kss::rsi::Robot
+class FakeRobot : public kss::eki::Robot
 {
 public:
   explicit FakeRobot(std::shared_ptr<LinkState> link)
@@ -49,8 +75,20 @@ public:
   Status Setup() override { return {ReturnCode::OK}; }
   Status StartControlling(kuka::external::control::ControlMode) override
   {
+    ++link_->starts;
+    link_->pending_request_at_start =
+      endpoint_.IsRequestActive() || endpoint_.ReceiveOrTimeout(std::chrono::milliseconds(1));
+    link_->initial_positions_set_at_start = control_signal_.InitialPositionsSet();
     return {ReturnCode::OK};
   }
+  bool SetupEndpoint(int port) { return endpoint_.Setup("127.0.0.1", port); }
+  bool ReceivePendingRequest()
+  {
+    return endpoint_.ReceiveOrTimeout(std::chrono::milliseconds(100));
+  }
+  void SetInitialPositions() { control_signal_.SetInitialPositions(initial_motion_state_); }
+  Status SetCycleTime(kss::CycleTime) override { return {ReturnCode::OK}; }
+  Status CancelRsiProgram() override { return {ReturnCode::OK}; }
   Status StartMonitoring() override { return {ReturnCode::OK}; }
   Status CreateMonitoringSubscription(
     std::function<void(kuka::external::control::BaseMotionState &)>) override
@@ -116,6 +154,17 @@ public:
 
   void SetActive(bool active) { runtime_state_.is_active = active; }
   void SetMessageReceived(bool received) { runtime_state_.msg_received = received; }
+  void SetReadyStatus(bool drives_powered = true)
+  {
+    kss::StatusUpdate status;
+    status.Reset();
+    status.control_mode_ = kuka::external::control::ControlMode::JOINT_POSITION_CONTROL;
+    status.cycle_time_ = kss::CycleTime::RSI_4MS;
+    status.operation_mode_ = kuka::external::control::OperationMode::EXT;
+    status.drives_powered_ = drives_powered;
+    status.motion_possible_ = true;
+    control_state_.status_manager.SetStatusInterfaces(status);
+  }
   void ReadMotionState() { read(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.004)); }
 
   hardware_interface::return_type WriteControlSignal()
@@ -191,5 +240,51 @@ TEST_F(EkiRsiLinkFailure, SendFailureRequestsDeactivationAndSuppressesFurtherSen
   EXPECT_EQ(link->sends, 1);
   EXPECT_EQ(hardware->WriteControlSignal(), hardware_interface::return_type::DEACTIVATE);
   EXPECT_EQ(link->sends, 1);
+}
+
+// cppcheck-suppress syntaxError
+TEST_F(EkiRsiLinkFailure, ActivationDrainsPendingAndQueuedRequestsAndResetsControlSignal)
+{
+  const auto port = GetEphemeralUdpPort();
+  ASSERT_GT(port, 0);
+  ASSERT_TRUE(hardware->robot->SetupEndpoint(port));
+  hardware->SetReadyStatus();
+  hardware->initialize_command_interfaces(
+    kuka_drivers_core::ControlMode::JOINT_POSITION_CONTROL, RsiCycleTime::RSI_4MS);
+  os::core::udp::communication::Socket sender;
+  ASSERT_GE(sender.Map(), 0);
+  const os::core::udp::communication::SocketAddress address("127.0.0.1", port);
+  const uint8_t stale_packet = 'x';
+
+  for (int session = 0; session < 2; ++session)
+  {
+    SCOPED_TRACE(session);
+    hardware->robot->SetInitialPositions();
+    ASSERT_EQ(sender.SendTo(address, &stale_packet, sizeof(stale_packet)), 1);
+    ASSERT_EQ(sender.SendTo(address, &stale_packet, sizeof(stale_packet)), 1);
+    ASSERT_TRUE(hardware->robot->ReceivePendingRequest());
+    ASSERT_EQ(hardware->on_activate(rclcpp_lifecycle::State{}), CallbackReturn::SUCCESS);
+    EXPECT_EQ(link->starts, session + 1);
+    EXPECT_FALSE(link->pending_request_at_start);
+    EXPECT_FALSE(link->initial_positions_set_at_start);
+
+    link->receive_result = ReturnCode::TIMEOUT;
+    hardware->ReadMotionState();
+    EXPECT_EQ(hardware->WriteControlSignal(), hardware_interface::return_type::DEACTIVATE);
+    hardware->SetReadyStatus(false);
+    ASSERT_EQ(hardware->on_deactivate(rclcpp_lifecycle::State{}), CallbackReturn::SUCCESS);
+    link->receive_result = ReturnCode::OK;
+    hardware->SetReadyStatus();
+  }
+}
+
+// cppcheck-suppress syntaxError
+TEST_F(EkiRsiLinkFailure, PreparationFailureDoesNotStartOrExchangeCyclicPackets)
+{
+  hardware->SetReadyStatus();
+  EXPECT_EQ(hardware->on_activate(rclcpp_lifecycle::State{}), CallbackReturn::FAILURE);
+  EXPECT_EQ(link->starts, 0);
+  EXPECT_EQ(link->receives, 0);
+  EXPECT_EQ(link->sends, 0);
 }
 }  // namespace

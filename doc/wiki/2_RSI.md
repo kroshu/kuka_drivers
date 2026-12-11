@@ -296,6 +296,7 @@ Upload the generated file to the controller as described in [Update and upload c
   - `rsi_only`: start the RSI program manually on the controller and execute `RSI_MOVECORR()`.
     - in T1, a warning (*!!! Attention - Sensor correction goes active !!!*) should be visible after reaching `RSI_MOVECORR()`, which should be confirmed to start this step
   - `eki_rsi` or `mxa_rsi`: RSI program is automatically selected and started
+    - Before starting an `eki_rsi` session, activation resets the RSI control signal and discards pending and queued UDP requests from the previous session. If preparation fails, activation fails without starting the RSI program.
 
 
 On successful activation the brakes of the robot will be released and external control is started. To test moving the robot, the `rqt_joint_trajectory_controller` is not recommended, use the launch file in the `moveit_example` package instead (found in examples repo, usage is described in the [Additional packages](https://github.com/kroshu/kuka_drivers/wiki#moveit-integration) section of the project overview).

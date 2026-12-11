@@ -181,6 +181,14 @@ CallbackReturn KukaEkiRsiHardwareInterface::on_configure(const rclcpp_lifecycle:
 CallbackReturn KukaEkiRsiHardwareInterface::on_activate(const rclcpp_lifecycle::State & state)
 {
   rsi_stop_requested_ = false;
+  const auto status =
+    robot_ptr_->PrepareRsiSession(std::chrono::steady_clock::now() + INIT_WAIT_DURATION);
+  if (status.return_code != kuka::external::control::ReturnCode::OK)
+  {
+    RCLCPP_ERROR(logger_, "Preparing RSI session failed: %s", status.message);
+    return CallbackReturn::FAILURE;
+  }
+
   try
   {
     return KukaRSIHardwareInterfaceBase::extended_activation(state);
