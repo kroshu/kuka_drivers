@@ -35,7 +35,18 @@ install(TARGETS ${PROJECT_NAME}
 install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
   find_package(launch_testing_ament_cmake REQUIRED)
+  ament_add_gtest(test_eki_rsi_link_failure test/test_eki_rsi_link_failure.cpp)
+  target_include_directories(test_eki_rsi_link_failure PRIVATE include)
+  target_link_libraries(test_eki_rsi_link_failure ${PROJECT_NAME})
+  ament_target_dependencies(
+    test_eki_rsi_link_failure
+    hardware_interface
+    kuka_external_control_sdk_iiqka2_eki_rsi
+    kuka_drivers_core
+    kuka_rsi_driver
+  )
   add_launch_test(test/test_driver_startup_eki_rsi.py)
   add_launch_test(test/test_driver_activation_eki_rsi.py TIMEOUT 120)
   add_launch_test(test/test_plugin_initialization.py)

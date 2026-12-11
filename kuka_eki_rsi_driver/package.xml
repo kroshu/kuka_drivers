@@ -23,6 +23,7 @@
   <exec_depend>rviz2</exec_depend>
 
   <test_depend>ament_index_python</test_depend>
+  <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>kuka_agilus_support</test_depend>
   <test_depend>kuka_iontec_support</test_depend>
   <test_depend>kuka_mock_hardware_interface</test_depend>

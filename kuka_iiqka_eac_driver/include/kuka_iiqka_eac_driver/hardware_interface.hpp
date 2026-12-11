@@ -110,6 +110,7 @@ private:
   kuka_drivers_core::HardwareEvent last_event_ =
     kuka_drivers_core::HardwareEvent::HARDWARE_EVENT_UNSPECIFIED;
 
+  bool control_active_ = false;
   bool msg_received_;
   bool is_async_hardware_ = false;
 };
