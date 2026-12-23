@@ -12,6 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include <cerrno>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -52,7 +53,7 @@ TCPConnection::TCPConnection(
 
 bool TCPConnection::sendByte(std::uint8_t data)
 {
-  int sent_length = write(socket_desc_, &data, 1);
+  int sent_length = send(socket_desc_, &data, 1, MSG_NOSIGNAL);
   if (sent_length < 0)
   {
     return false;
@@ -62,7 +63,7 @@ bool TCPConnection::sendByte(std::uint8_t data)
 
 bool TCPConnection::sendBytes(const std::vector<std::uint8_t> & data)
 {
-  int sent_length = write(socket_desc_, data.data(), data.size());
+  int sent_length = send(socket_desc_, data.data(), data.size(), MSG_NOSIGNAL);
   if (sent_length < 0)
   {
     return false;
@@ -72,11 +73,14 @@ bool TCPConnection::sendBytes(const std::vector<std::uint8_t> & data)
 
 void TCPConnection::closeConnection()
 {
-  // TODO(resizoltan) what happens upon multiple calls to close?
-  cancelled_.store(true);
-  pthread_cancel(read_thread_);
+  if (cancelled_.exchange(true))
+  {
+    return;
+  }
+  // Ends the recv() of the read thread, which is not cancelled as it may be inside a callback
+  shutdown(socket_desc_, SHUT_RDWR);
+  pthread_join(read_thread_, NULL);
   close(socket_desc_);
-  // pthread_join(read_thread_, NULL);
   // TODO(resizoltan) handle errors of close?
 }
 
@@ -98,16 +102,16 @@ void TCPConnection::listen()
   while (!cancelled_.load())
   {
     int length = recv(socket_desc_, msg_buffer, 300, 0);
-    if (length < 0)
+    if (length < 0 && errno == EINTR)
+    {
+      continue;
+    }
+    if (length <= 0)
     {
       if (cancelled_.load())
       {
         break;
       }
-      // TODO(resizoltan) handle error
-    }
-    else if (length == 0)
-    {  // TODO(resizoltan) is this the way to check for connection loss?
       connectionLostCallback_(inet_ntoa(server_.sin_addr), ntohs(server_.sin_port));
       break;
     }

@@ -26,6 +26,8 @@
 
 namespace kuka_sunrise_fri_driver
 {
+// The robot application waits up to 10 seconds for the FRI session in START_FRI
+static constexpr std::chrono::seconds ANSWER_TIMEOUT{12};
 
 FRIConnection::FRIConnection(
   std::function<void(void)> handle_control_ended_error_callback,
@@ -40,11 +42,19 @@ FRIConnection::FRIConnection(
 {
 }
 
-FRIConnection::~FRIConnection() { disconnect(); }
+FRIConnection::~FRIConnection()
+{
+  disconnect();
+  // The read thread uses the other members until it ends
+  tcp_connection_.reset();
+}
 
 bool FRIConnection::connect(const char * server_addr, int server_port)
 {
   // TODO(resizoltan) check if already connected
+  tcp_connection_.reset();
+  connection_lost_ = false;
+  answer_received_ = false;
   try
   {
     tcp_connection_ = std::make_unique<TCPConnection>(
@@ -71,7 +81,8 @@ bool FRIConnection::disconnect()
   {
     return true;
   }
-  if (sendCommandAndWait(DISCONNECT) == true)
+  // A lost connection cannot be asked to disconnect, only closed
+  if (sendCommandAndWait(DISCONNECT) == true || connection_lost_)
   {
     tcp_connection_->closeConnection();
     tcp_connection_.reset();
@@ -143,17 +154,7 @@ bool FRIConnection::setFRIConfig(
   return sendCommandAndWait(SET_FRI_CONFIG, serialized);
 }
 
-bool FRIConnection::isConnected()
-{
-  if (tcp_connection_)
-  {
-    return true;
-  }
-  else
-  {
-    return false;
-  }
-}
+bool FRIConnection::isConnected() { return tcp_connection_ && !connection_lost_; }
 
 bool FRIConnection::assertLastCommandSuccess(CommandID command_id)
 {
@@ -172,13 +173,13 @@ bool FRIConnection::assertLastCommandSuccess(CommandID command_id)
 
 bool FRIConnection::sendCommandAndWait(CommandID command_id)
 {
+  if (!isConnected())
+  {
+    return false;
+  }
   answer_wanted_ = true;
   tcp_connection_->sendByte(command_id);
-  std::unique_lock<std::mutex> lk(m_);
-  cv_.wait(lk, [this] { return answer_received_; });
-  answer_received_ = false;
-  answer_wanted_ = false;
-  return assertLastCommandSuccess(command_id);
+  return waitForAnswer(command_id);
 }
 
 bool FRIConnection::sendCommandAndWait(
@@ -187,12 +188,35 @@ bool FRIConnection::sendCommandAndWait(
   std::vector<std::uint8_t> msg;
   msg.push_back(command_id);
   msg.insert(msg.end(), command_data.begin(), command_data.end());
+  if (!isConnected())
+  {
+    return false;
+  }
   answer_wanted_ = true;
   tcp_connection_->sendBytes(msg);
+  return waitForAnswer(command_id);
+}
+
+bool FRIConnection::waitForAnswer(CommandID command_id)
+{
   std::unique_lock<std::mutex> lk(m_);
-  cv_.wait(lk, [this] { return answer_received_; });
-  answer_received_ = false;
+  if (!cv_.wait_for(lk, ANSWER_TIMEOUT, [this] { return answer_received_ || connection_lost_; }))
+  {
+    // An answer arriving later would be taken for the answer to the next command. Closing also
+    // tells the robot application to end control and FRI, once it can be reached again
+    RCLCPP_ERROR(
+      rclcpp::get_logger("fri_connection"), "No answer from the controller, closing connection");
+    connection_lost_ = true;
+    lk.unlock();
+    tcp_connection_->closeConnection();
+    lk.lock();
+  }
   answer_wanted_ = false;
+  if (connection_lost_)
+  {
+    return false;
+  }
+  answer_received_ = false;
   return assertLastCommandSuccess(command_id);
 }
 
@@ -267,10 +291,17 @@ void FRIConnection::handleReceivedTCPData(const std::vector<std::uint8_t> & data
   }
 }
 
-void FRIConnection::connectionLostCallback(const char * server_addr, int server_port)
+void FRIConnection::connectionLostCallback(const char *, int)
 {
-  RCLCPP_ERROR(rclcpp::get_logger("fri_connection"), "Connection lost, trying to reconnect");
-  connect(server_addr, server_port);
+  // Runs on the read thread, which cannot replace or close the connection it belongs to. The robot
+  // application ends FRI when the connection closes, so report it like any other end of control
+  RCLCPP_ERROR(rclcpp::get_logger("fri_connection"), "Connection to the controller lost");
+  {
+    std::lock_guard<std::mutex> lk(m_);
+    connection_lost_ = true;
+  }
+  cv_.notify_one();
+  handleFRIEndedError_();
 }
 
 }  // namespace kuka_sunrise_fri_driver

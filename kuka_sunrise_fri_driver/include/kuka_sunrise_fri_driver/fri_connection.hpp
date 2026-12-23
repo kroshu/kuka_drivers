@@ -15,6 +15,7 @@
 #ifndef KUKA_SUNRISE_FRI_DRIVER__FRI_CONNECTION_HPP_
 #define KUKA_SUNRISE_FRI_DRIVER__FRI_CONNECTION_HPP_
 
+#include <atomic>
 #include <condition_variable>
 #include <functional>
 #include <memory>
@@ -111,11 +112,13 @@ private:
 
   bool answer_wanted_;
   bool answer_received_;
+  std::atomic_bool connection_lost_{false};
   std::mutex m_;
   std::condition_variable cv_;
 
   // void wait();
   bool assertLastCommandSuccess(CommandID command_id);
+  bool waitForAnswer(CommandID command_id);
   bool sendCommandAndWait(CommandID command_id);
   bool sendCommandAndWait(CommandID command_id, const std::vector<std::uint8_t> & command_data);
 };

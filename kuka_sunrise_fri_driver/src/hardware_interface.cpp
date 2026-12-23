@@ -226,14 +226,16 @@ CallbackReturn KukaFRIHardwareInterface::on_activate(const rclcpp_lifecycle::Sta
 
 CallbackReturn KukaFRIHardwareInterface::on_deactivate(const rclcpp_lifecycle::State &)
 {
-  if (!fri_connection_->deactivateControl())
+  // The robot application ends control and FRI by itself when the connection is lost, so there is
+  // nothing left to ask for then
+  if (!fri_connection_->deactivateControl() && fri_connection_->isConnected())
   {
     RCLCPP_ERROR(rclcpp::get_logger("KukaFRIHardwareInterface"), "Could not deactivate control");
     return CallbackReturn::ERROR;
   }
   control_activated_ = false;
 
-  if (!fri_connection_->endFRI())
+  if (!fri_connection_->endFRI() && fri_connection_->isConnected())
   {
     RCLCPP_ERROR(rclcpp::get_logger("KukaFRIHardwareInterface"), "Could not end FRI");
     return CallbackReturn::ERROR;

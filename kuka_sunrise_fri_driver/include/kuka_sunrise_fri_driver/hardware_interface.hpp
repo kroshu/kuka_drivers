@@ -114,7 +114,6 @@ private:
   std::string controller_ip_;
   KUKA::FRI::UdpConnection udp_connection_ = KUKA::FRI::UdpConnection(10);
   KUKA::FRI::HWIFClientApplication client_application_;
-  std::shared_ptr<FRIConnection> fri_connection_;
   rclcpp::Clock ros_clock_;
 
   // Command interface must be of type double, but controller can set only integers
@@ -148,6 +147,9 @@ private:
 
   kuka_drivers_core::HardwareEvent last_event_ =
     kuka_drivers_core::HardwareEvent::HARDWARE_EVENT_UNSPECIFIED;
+
+  // After the members its read thread uses in onError(), so that it is destroyed before them
+  std::shared_ptr<FRIConnection> fri_connection_;
 
   static const int TCP_SERVER_PORT = 30000;
   static const int DOF = 7;
