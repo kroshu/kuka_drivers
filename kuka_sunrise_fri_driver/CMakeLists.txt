@@ -105,6 +105,10 @@ install(DIRECTORY launch config test
   DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_command_packets test/test_command_packets.cpp)
+  target_link_libraries(test_command_packets ${PROJECT_NAME})
+  ament_target_dependencies(test_command_packets hardware_interface kuka_drivers_core)
   find_package(launch_testing_ament_cmake)
   add_launch_test(test/test_driver_activation.py)
   add_launch_test(test/test_driver_startup.py)
