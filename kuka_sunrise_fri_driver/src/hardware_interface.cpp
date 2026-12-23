@@ -261,11 +261,9 @@ void KukaFRIHardwareInterface::waitForCommand()
 void KukaFRIHardwareInterface::command()
 {
   rclcpp::Time stamp = ros_clock_.now();
-  if (++receive_counter_ == receive_multiplier_)
-  {
-    updateCommand(stamp);
-    receive_counter_ = 0;
-  }
+  // The command message is cleared in every cycle and client_app_write() decides which cycles are
+  // sent, so the current command has to be set in every cycle
+  updateCommand(stamp);
 }
 
 hardware_interface::return_type KukaFRIHardwareInterface::read(

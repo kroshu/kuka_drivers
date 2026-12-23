@@ -127,7 +127,6 @@ private:
   double send_period_ms_ = 10;
   int client_port_ = 30200;
   std::string client_ip_ = "0.0.0.0";
-  int receive_counter_ = 0;
   bool torque_command_mode_ = false;
   std::string interface_prefix_;
 
